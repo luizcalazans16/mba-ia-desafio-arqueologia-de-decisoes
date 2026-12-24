@@ -26,7 +26,7 @@ O `docs/ARQUITETURA.md` é de 2019. Vale como fonte histórica, não como descri
 | PlantUML 1.2026.10 | Compilou e renderizou os três níveis do C4. |
 | Parser do Mermaid | Validou os diagramas do índice e do HLD. |
 
-Os plugins do curso não foram usados. O formato pedido aqui difere do que o gerador de ADRs produz, e o gerador de C4 parte de um FDD, que este repositório não tem.
+Os plugins do curso não foram executados: o formato pedido aqui difere do que o gerador de ADRs produz, e o gerador de C4 parte de um FDD, que este repositório não tem. Os prompts do plugin de ADRs serviram de base para os [prompts](#prompts) adaptados.
 
 ## Como o trabalho foi organizado
 
@@ -39,44 +39,81 @@ Os plugins do curso não foram usados. O formato pedido aqui difere do que o ger
 
 ## Prompts
 
-A sessão começou com o enunciado do desafio colado por inteiro. Os prompts abaixo não foram mensagens separadas: eles condensam, para reuso, as regras seguidas nas fases em que a IA mais tende a inventar, e foram redigidos com a própria IA.
+A sessão começou com o enunciado do desafio colado por inteiro. Os dois prompts abaixo são adaptações dos prompts do plugin [`adrs-management`](https://github.com/devfullcycle/claude-mkt-place/tree/main/plugins/adrs-management) do curso. O autor escolheu quais adaptar, e a IA redigiu a adaptação a partir das regras seguidas no trabalho.
 
-**Reconstruir uma decisão**
+### 1. Reconstruir uma decisão
+
+Adaptado do agente `adr-generator`, que parte de um rascunho pronto e tem regras que, neste legado, levariam a inventar:
+
+| Regra original | Por que mudou |
+|---|---|
+| Sem data, usar a da análise menos um ou dois anos | A data precisa coincidir com um commit ou rastro citado. |
+| No máximo 4 marcas de lacuna, com 70 a 80% do texto completo | Uma cota de lacunas incentiva a preencher o que não se sabe. |
+| Não consultar o git de novo | O diff do commit é a prova. |
+| Substituição detectada por palavras em comum e intervalo de tempo | A relação precisa estar dita ou provada nas fontes. |
+| Status, data e marcação traduzidos | O desafio pede os termos do curso e AAAA-MM-DD. |
 
 ```text
-Reconstrua a decisão <X> como ADR no formato MADR.
+Você reconstrói decisões arquiteturais de um sistema legado. Processe UMA decisão.
+
+Decisão: <título curto>
+Commits candidatos: <hashes>
+Rastros: contexto/, docs/ARQUITETURA.md, docs/postmortems/
+
+Antes de escrever:
+1. Leia o diff de cada commit candidato com `git show`.
+2. Leia os rastros por inteiro no período da decisão, não só os trechos com a palavra-chave.
+3. Monte uma tabela com afirmação, fonte e trecho literal. O que não entrar nela não entra na ADR.
+
 Regras:
-- Todo motivo, alternativa ou consequência precisa de uma fonte: mensagem com data,
-  ata, e-mail, postmortem ou diff de commit. Diga qual.
-- Se nenhuma fonte responde, escreva "Needs Input" e diga o que falta saber.
+- Motivo, alternativa e consequência só com fonte: mensagem com data, ata, e-mail,
+  postmortem ou diff.
+- Mensagem de commit prova o que mudou, não por quê.
+- Sem fonte, escreva "Needs Input" e diga o que falta saber. Não há limite de marcas.
   Não ofereça o motivo mais provável, nem como hipótese.
 - Sintoma anterior não é causa. Só ligue os dois se uma fonte ligar.
-- Consequência vista só no código deve ser apresentada como observação.
-- A data é a da decisão, e tem de coincidir com um commit ou rastro citado.
+- Consequência vista só no código é apresentada como observação.
+- A data é a da decisão e coincide com um commit ou rastro citado. Se a decisão só aparece
+  depois de tomada, use o primeiro registro e diga isso.
+- supersedes, amends e depends on só quando uma fonte sustenta. Assunto parecido não basta.
 - Se duas fontes discordam, registre as duas, diga qual adotou e por quê.
+
+Saída: docs/adrs/ADR-NNN-titulo-em-kebab-case.md, com status, data (AAAA-MM-DD) e relações;
+contexto, opções consideradas, decisão, consequências positivas e negativas, divergências,
+Needs Input e evidências (hashes, arquivos e rastros). Status e "Needs Input" em inglês.
 ```
 
-**Procurar contradições entre o que se disse e o que se fez**
+### 2. Procurar contradições
+
+Adaptado do agente `adr-analyzer`. O original compara a documentação com o código em uma linha só, "Discrepancies: [differences between docs and code]", e trata a mensagem de commit como indício do porquê. Aqui a comparação vira a tarefa inteira, e é feita no commit da época, não no HEAD.
 
 ```text
-Para cada decisão, compare o que os rastros dizem com o código no commit da época,
-não com o HEAD. Procure:
-- detalhe combinado em reunião que o código fez de outro jeito;
-- datas em que o rastro anuncia algo que ainda não existia na main;
-- motivo repetido depois, de memória, por quem não participou da decisão;
-- configuração que um commit criou e outro, sem relação, desfez.
-Liste cada caso com o hash e o arquivo que o provam.
+Compare o que os rastros dizem sobre a decisão com o que o código fez.
+
+ADR: <arquivo>
+Commits da decisão: <hashes>
+
+1. Liste cada afirmação verificável dos rastros: quem disse, quando e o quê. Separe
+   "vamos fazer", "está feito" e "foi por causa de".
+2. Para cada uma, abra o arquivo no commit da época (`git show <hash>:<arquivo>`).
+   Consulte o HEAD só para saber se ainda vale.
+3. Procure:
+   - o combinado que o código fez de outro jeito, ou nunca fez;
+   - o anunciado como pronto antes de existir na main;
+   - o motivo contado depois, de memória, por quem não participou da decisão;
+   - a configuração que um commit criou e outro, sem relação, desfez.
+4. Para cada caso, dê o trecho do rastro, o hash, o arquivo e a linha que o provam.
+   Sem os quatro, descarte.
+5. Diga qual fonte adotar e por quê. Se nenhuma prevalece, marque Needs Input.
+
+Não conclua que alguém errou nem que foi de propósito. Relate a diferença.
+Se nada divergir, diga isso e liste o que comparou.
 ```
 
-**Conferir a redação**
+**Teste.** As verificações deste segundo prompt foram feitas sobre as ADRs 004, 007, 008, 010, 011 e 012, já escritas. Acharam duas divergências que tinham passado:
 
-```text
-Extraia dos documentos todo hash, caminho, data, link e trecho entre aspas.
-Reprove: hash que não seja ancestral do último commit do base; caminho que nunca
-existiu no histórico; data sem commit ou rastro citado na mesma ADR; citação que não
-apareça literalmente nas fontes; relação sem par; seta do grafo sem metadado.
-Depois releia cada frase que afirma causa e pergunte de onde ela saiu.
-```
+- O Slack decide "um token por dispositivo", mas o código cria um a cada login e nunca apaga o anterior (`e75f608`). Está na ADR-008.
+- A trava contra lembrete duplicado, combinada com a fila, só aparece no código dez dias depois de a fila entrar no ar (`8142e75`). Está na ADR-004.
 
 ## Erros da IA e como foram pegos
 
@@ -85,6 +122,7 @@ Depois releia cada frase que afirma causa e pergunte de onde ela saiu.
 | **ADR-009:** com a ida para a AWS, o banco "ganhou" criptografia de disco e "passou a ser possível" ter várias instâncias. | O e-mail da DPO (`contexto/emails/2022-05-03-dpo-criptografia.md`) só diz que a criptografia está ativa em 2022. Nenhuma fonte diz como era na VPS nem que antes não era possível. | O texto passou a relatar só o que se sabe: a criptografia está ativa, e a segunda instância entrou em agosto de 2021. |
 | **ADR-006:** telefones sem DDD "falhavam" no SMS. | O diff de `13eb367` mostra que o número era montado com `+55` e sem o DDD. Nenhuma fonte descreve o resultado do envio. | O texto agora diz que o número ia incompleto para o provedor. |
 | **C3:** scheduler e worker numa fronteira só, chamando os models de dentro da aplicação web. O arquivo compilava sem erro. | O diagrama renderizado, comparado com o `docker-compose.yml`: são três processos separados, e nenhum chama o outro. | Uma fronteira para cada processo, com acesso direto ao PostgreSQL. |
+| **Índice:** "evidente", na regra dos 3 Es, foi definido como "as fontes mostram que houve uma escolha". | O agente `adr-analyzer` do curso define o critério como a necessidade de outros engenheiros entenderem o porquê. | A definição foi corrigida, e três descartes que se apoiavam nela foram reavaliados. |
 | **HLD:** o painel e o app falariam HTTPS com o nginx. | O `docker/nginx/default.conf` só escuta na porta 80, e nenhuma fonte diz onde o TLS termina em produção. | O protocolo desse trecho passou a HTTP, no HLD e no C4. |
 
 O padrão se repete: a IA raramente inventou um fato inteiro. Ela completou uma frase verdadeira com uma causa ou um detalhe plausível.

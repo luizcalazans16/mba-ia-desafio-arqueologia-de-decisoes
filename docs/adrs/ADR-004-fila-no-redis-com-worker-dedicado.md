@@ -38,6 +38,7 @@ Separar a seleção do envio. O comando vira `lembretes:enfileirar`, que só sel
 ## Divergências entre as fontes
 
 - **Como o worker rodava na VPS.** O Slack fala em "container `worker`, com supervisor". O repositório tinha uma configuração do supervisor que executava o `queue:work` direto na VPS (`e4cf1d5`), e o contêiner aparece só no compose de desenvolvimento. **Adotado o repositório** para o detalhe de implantação. A decisão de ter um worker dedicado é a mesma nas duas fontes.
+- **Quando a trava entrou.** A trava por agendamento foi combinada em 2020-02-12, junto com a fila. No código ela só aparece em 2020-02-27 (`8142e75`), dez dias depois de a fila entrar no ar. **Adotado o código** para a data. O fim das reclamações foi relatado em 2020-02-18, antes desse commit, e nenhuma fonte diz se a trava já rodava em produção.
 
 ## Needs Input
 

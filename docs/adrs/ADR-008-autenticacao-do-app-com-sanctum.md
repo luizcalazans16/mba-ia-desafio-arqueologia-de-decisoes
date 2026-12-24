@@ -34,6 +34,10 @@ No dia seguinte definiu-se como isso conviveria com os schemas por clínica: a t
 - O token no schema da clínica obrigou o app a informar a clínica em toda requisição, até 2022.
 - Na unificação dos schemas os tokens não foram copiados: o comando avisava que os pacientes precisariam entrar de novo (`f60eb60`).
 
+## Divergências entre as fontes
+
+- **Um token por dispositivo.** O Slack fecha a decisão com "Sanctum com um token por dispositivo". O código, desde a primeira versão (`e75f608`), cria um token a cada login e não apaga o anterior. O nome do dispositivo é opcional e serve só de rótulo. **Adotado o Slack** para o que foi decidido, e o código para o que existe: um mesmo aparelho pode acumular tokens válidos.
+
 ## Needs Input
 
 - Quem revoga um token na prática. O motivo da escolha foi a revogação, mas o repositório não tem rota, tela nem comando que apague tokens. As fontes não dizem se isso é feito direto no banco.

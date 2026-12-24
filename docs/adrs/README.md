@@ -72,7 +72,7 @@ flowchart TD
 
 ## Candidatos avaliados que não viraram ADR
 
-O critério é a regra dos 3 Es. Uma decisão pede ADR quando é **estrutural** (muda a forma do sistema e custa caro reverter), **evidente** (as fontes mostram que houve uma escolha, com efeito visível) e **estável** (foi feita para durar, e durou). Basta falhar em um dos três para ficar de fora.
+O critério é a regra dos 3 Es. Uma decisão pede ADR quando é **estrutural** (muda a forma do sistema e custa caro reverter), **evidente** (outras pessoas do time vão precisar entender o porquê) e **estável** (foi feita para durar, e durou). Basta falhar em um dos três para ficar de fora.
 
 | Candidato | Evidência | Es que faltam | Por que ficou de fora |
 |---|---|---|---|
@@ -84,11 +84,11 @@ O critério é a regra dos 3 Es. Uma decisão pede ADR quando é **estrutural** 
 | Versões de Postgres e Redis e troca do MinIO pelo s3mock no compose | `ea99585`, `3962b4f`, `c83bd4a`, `23ac85a` | Estrutural | Manutenção do ambiente de desenvolvimento, sem trocar a tecnologia usada. |
 | Extração do serviço de disponibilidade | `e3b2252`, `8cd4f7d`; `app/Agenda/Disponibilidade.php` | Estrutural | Refatoração interna: reúne numa classe uma regra que estava repetida nos controllers. Não muda contrato, dado nem fronteira. |
 | Horário ocupado responde 409, com trava no profissional | `7be0a67` | Estrutural | Correção localizada num endpoint. |
-| Remoção do canal de e-mail | `5b4aca3` | Evidente | Apagou uma implementação que já não estava na cadeia de canais. As fontes não mostram uma escolha; a lacuna está registrada na [ADR-006](ADR-006-sms-pelo-twilio-como-canal-de-lembrete.md). |
-| Scheduler em contêiner próprio | `d93c79b` | Evidente | Levou para o compose o papel que o cron tinha na VPS. Só há a mensagem do commit, sem problema ou alternativa. O contêiner aparece no HLD e no C2. |
+| Remoção do canal de e-mail | `5b4aca3` | Estrutural | Apagou um arquivo que já não estava na cadeia de canais, sem efeito no sistema. A falta de motivo está registrada na [ADR-006](ADR-006-sms-pelo-twilio-como-canal-de-lembrete.md). |
+| Scheduler em contêiner próprio | `d93c79b` | Evidente | Levou para o compose o papel que o cron tinha na VPS. O próprio arquivo explica o que ele faz, e ninguém precisa de um porquê para trabalhar com ele. O contêiner aparece no HLD e no C2. |
 | Sentry para erros | `2bc64ae` | Estrutural | Integração de um ponto só, no `app/Exceptions/Handler.php`, que pode ser trocada sem tocar no domínio. O uso está no HLD. |
 | Hospedagem na VPS, anexos em disco, sessão em arquivo e lembrete síncrono | `48fa4b5`, `33e9bfb`, `2187466`; `contexto/slack/arquitetura.md` (2019-06-03) | Estável | Pontos de partida do MVP, sem alternativa discutida ("por enquanto síncrono mesmo, são 3 clínicas"). Cada um é o contexto da ADR que o encerrou: [009](ADR-009-migracao-da-vps-para-a-aws.md), [010](ADR-010-anexos-no-s3-com-url-pre-assinada.md), [011](ADR-011-sessoes-no-redis.md) e [004](ADR-004-fila-no-redis-com-worker-dedicado.md). |
-| API GraphQL e microsserviço de agenda | `fd9a487`; `docs/ARQUITETURA.md` (Próximos passos) | Evidente e estável | Eram planos de 2019, e nenhum commit os implementa. As lacunas estão na [ADR-007](ADR-007-api-rest-com-versao-na-url.md) e na [ADR-002](ADR-002-monolito-laravel-com-blade.md). |
+| API GraphQL e microsserviço de agenda | `fd9a487`; `docs/ARQUITETURA.md` (Próximos passos) | Estável | Eram planos de 2019, e nenhum commit os implementa: não chegaram a valer. As lacunas estão na [ADR-007](ADR-007-api-rest-com-versao-na-url.md) e na [ADR-002](ADR-002-monolito-laravel-com-blade.md). |
 
 ## Convenções
 
