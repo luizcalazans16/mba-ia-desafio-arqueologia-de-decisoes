@@ -1,0 +1,41 @@
+@startuml horalis-c2
+!include <C4/C4_Container>
+
+title Horalis - C2: Containers (estado em 2025-11)
+
+Person(equipe, "Equipe da clínica", "Recepção, administração e profissionais de saúde")
+System_Ext(app_paciente, "App do paciente", "Aplicativo móvel, cliente da API")
+
+System_Boundary(horalis, "Horalis") {
+    Container(nginx, "Servidor web", "nginx 1.27", "Serve os arquivos estáticos e repassa as requisições ao PHP-FPM")
+    Container(app, "Aplicação web", "PHP 8.2 FPM, Laravel 10, Blade", "Painel da clínica e API /api/v1 do app")
+    Container(worker, "Worker", "PHP 8.2, Laravel queue:work", "Processa as filas notificacoes e default. Envia os lembretes")
+    Container(scheduler, "Scheduler", "PHP 8.2, Laravel schedule:work", "Enfileira os lembretes a cada 10 minutos")
+    ContainerDb(postgres, "Banco de dados", "PostgreSQL 16", "Schema único, com tenant_id nas tabelas das clínicas")
+    ContainerDb(redis, "Redis", "Redis 7", "Filas, cache, travas e sessões do painel")
+    ContainerDb(s3, "Bucket de anexos", "Amazon S3 (s3mock em desenvolvimento)", "Exames e documentos dos agendamentos. Acesso privado")
+}
+
+System_Ext(whatsapp, "WhatsApp Cloud API (Meta)", "Canal principal dos lembretes")
+System_Ext(twilio, "Twilio", "SMS de fallback")
+System_Ext(sentry, "Sentry", "Captura de erros")
+
+Rel(equipe, nginx, "Usa o painel", "HTTP, HTML")
+Rel(app_paciente, nginx, "Consome /api/v1", "HTTP, REST/JSON com token Bearer")
+Rel(nginx, app, "Repassa requisições PHP", "FastCGI, porta 9000")
+Rel(app, postgres, "Lê e grava", "SQL sobre TCP (PDO pgsql)")
+Rel(app, redis, "Sessão, cache e limite de requisições", "Protocolo Redis (Predis)")
+Rel(app, s3, "Grava anexos e assina URLs", "API S3 sobre HTTPS")
+Rel(equipe, s3, "Baixa anexos por URL temporária", "HTTPS, URL pré-assinada")
+Rel(scheduler, postgres, "Seleciona agendamentos sem lembrete", "SQL sobre TCP (PDO pgsql)")
+Rel(scheduler, redis, "Trava e enfileira jobs", "Protocolo Redis (Predis)")
+Rel(worker, redis, "Consome jobs", "Protocolo Redis (Predis)")
+Rel(worker, postgres, "Lê o agendamento e marca o envio", "SQL sobre TCP (PDO pgsql)")
+Rel(worker, whatsapp, "Envia o lembrete a quem aceitou", "HTTPS, JSON")
+Rel(worker, twilio, "Envia SMS se não houver aceite ou se o WhatsApp falhar", "HTTPS, formulário")
+Rel(app, sentry, "Envia exceções", "HTTPS (SDK)")
+Rel(worker, sentry, "Envia exceções", "HTTPS (SDK)")
+Rel(scheduler, sentry, "Envia exceções", "HTTPS (SDK)")
+
+SHOW_LEGEND()
+@enduml

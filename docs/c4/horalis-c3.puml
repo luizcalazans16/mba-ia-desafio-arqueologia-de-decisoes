@@ -1,0 +1,71 @@
+@startuml horalis-c3
+!include <C4/C4_Component>
+
+title Horalis - C3: Componentes da aplicação (estado em 2025-11)
+
+Container(nginx, "Servidor web", "nginx 1.27", "Repassa requisições ao PHP-FPM")
+
+Container_Boundary(app, "Aplicação web (PHP 8.2 FPM, Laravel 10)") {
+    Component(auth_web, "Login e sessão do painel", "LoginController, middleware auth", "Autentica a equipe por e-mail e senha")
+    Component(auth_api, "Token do app", "AuthController, Laravel Sanctum", "Emite e valida o token do paciente")
+    Component(tenancy, "Multi-tenancy", "IdentificarTenant, TenantContext, TenantScope", "Define a clínica da requisição e filtra os models por tenant_id")
+    Component(painel, "Controllers do painel", "Agenda, Agendamento, Paciente, Profissional, ListaEspera e Anexo", "Telas Blade da clínica")
+    Component(api, "Controllers da API v1", "HorarioController, AgendamentoController", "Horários livres e agendamentos do paciente, em JSON")
+    Component(disponibilidade, "Disponibilidade", "App\\Agenda\\Disponibilidade", "Horários livres, conflitos, bloqueios e feriados")
+    Component(anexos, "Armazenamento de anexos", "App\\Anexos\\ArmazenamentoAnexos", "Grava no S3 e gera URL temporária")
+    Component(cripto, "Hash de CPF", "App\\Criptografia\\HashCpf", "HMAC-SHA256 para buscar por CPF")
+    Component(models, "Models", "Eloquent, trait BelongsToTenant", "Domínio e persistência. Criptografa CPF e notas clínicas")
+    Component(eventos, "Evento e listeners de status", "AgendamentoStatusAlterado, RegistrarMudancaDeStatus, AvisarListaEspera", "Registra mudanças no log e marca a lista de espera")
+    Component(erros, "Tratamento de exceções", "App\\Exceptions\\Handler", "Reporta exceções não tratadas")
+}
+
+Container_Boundary(scheduler, "Scheduler (mesmo código, outro processo)") {
+    Component(enfileirar, "Enfileirar lembretes", "Comando lembretes:enfileirar", "Seleciona agendamentos das próximas 24 h, no fuso de cada clínica")
+}
+
+Container_Boundary(worker, "Worker (mesmo código, outro processo)") {
+    Component(job, "Enviar lembrete", "Job EnviarLembreteAgendamento", "Monta a mensagem e marca o envio")
+    Component(canais, "Canais de lembrete", "CanalLembrete, CanalComFallback, WhatsAppCloud, SmsTwilio", "Tenta WhatsApp e cai para SMS")
+}
+
+ContainerDb(postgres, "Banco de dados", "PostgreSQL 16", "Schema único com tenant_id")
+ContainerDb(redis, "Redis", "Redis 7", "Filas, cache e sessões")
+ContainerDb(s3, "Bucket de anexos", "Amazon S3", "Anexos")
+System_Ext(whatsapp, "WhatsApp Cloud API (Meta)", "Canal principal")
+System_Ext(twilio, "Twilio", "SMS de fallback")
+System_Ext(sentry, "Sentry", "Captura de erros")
+
+Rel(nginx, auth_web, "Login e rotas do painel", "FastCGI")
+Rel(nginx, auth_api, "Rotas /api/v1", "FastCGI")
+Rel(auth_web, redis, "Guarda a sessão", "Protocolo Redis")
+Rel(auth_web, tenancy, "Usuário autenticado")
+Rel(auth_api, tenancy, "Paciente autenticado")
+Rel(auth_api, models, "Confere a senha e grava o token")
+Rel(tenancy, painel, "Clínica definida")
+Rel(tenancy, api, "Clínica definida")
+Rel(tenancy, models, "Aplica o filtro por tenant_id")
+Rel(painel, disponibilidade, "Verifica conflito e bloqueio")
+Rel(api, disponibilidade, "Lista horários e verifica conflito")
+Rel(painel, anexos, "Upload e download")
+Rel(painel, cripto, "Busca por CPF")
+Rel(models, cripto, "Calcula cpf_hash ao salvar")
+Rel(painel, models, "Lê e grava")
+Rel(api, models, "Lê e grava")
+Rel(disponibilidade, models, "Consulta agenda e bloqueios")
+Rel(models, eventos, "Dispara ao mudar o status")
+Rel(eventos, models, "Marca a lista de espera")
+Rel(anexos, s3, "Grava e assina URLs", "API S3")
+Rel(anexos, models, "Registra o anexo")
+Rel(models, postgres, "Lê e grava", "SQL")
+Rel(erros, sentry, "Envia exceções", "HTTPS")
+
+Rel(enfileirar, postgres, "Seleciona agendamentos", "SQL")
+Rel(enfileirar, redis, "Trava e enfileira", "Protocolo Redis")
+Rel(job, redis, "É consumido da fila notificacoes", "Protocolo Redis")
+Rel(job, postgres, "Lê o agendamento e marca o envio", "SQL")
+Rel(job, canais, "Envia a mensagem")
+Rel(canais, whatsapp, "Primeiro canal", "HTTPS")
+Rel(canais, twilio, "Fallback", "HTTPS")
+
+SHOW_LEGEND()
+@enduml
